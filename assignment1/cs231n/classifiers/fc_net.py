@@ -166,7 +166,7 @@ class FullyConnectedNet(object):
 
     Network contains an arbitrary number of hidden layers, ReLU nonlinearities,
     and a softmax loss function. This will also implement dropout and batch/layer
-    normalization as options. For a network with L layers, the architecture will be
+    normalization as options. For a network with L layers,  the architecture will be
 
     {affine - [batch/layer norm] - relu - [dropout]} x (L - 1) - affine - softmax
 
@@ -227,7 +227,14 @@ class FullyConnectedNet(object):
         # beta2, etc. Scale parameters should be initialized to ones and shift     #
         # parameters should be initialized to zeros.                               #
         ############################################################################
-
+        layer_dim = hidden_dims + [num_classes]
+        for i in range(1,self.num_layers):
+           self.params[f"W{i}"] = np.random.normal(0,weight_scale,(layer_dim[i-1],layer_dim[i]))
+           self.params[f"b{i}"] = np.zeros(layer_dim[i])
+           if normalization:
+              self.params[f"gamma{i}"] = np.ones(layer_dim[i])
+              self.params[f"beta{i}"] = np.zeros(layer_dim[i])
+           
         ############################################################################
         #                             END OF YOUR CODE                             #
         ############################################################################
@@ -297,7 +304,15 @@ class FullyConnectedNet(object):
         # self.bn_params[1] to the forward pass for the second batch normalization #
         # layer, etc.                                                              #
         ############################################################################
-
+        i = 1
+        out = X
+        cache = []
+        while i < self.num_layers:
+            out,cache[i-1] = affine_relu_forward(out,self.params[f"W{i}"],self.params[f"b{i}"])
+            i += 1
+        out, cache[i] = affine_forward(out,self.params[f"W{i}"],self.params[f"b{i}"])
+        
+        
         ############################################################################
         #                             END OF YOUR CODE                             #
         ############################################################################
@@ -320,7 +335,11 @@ class FullyConnectedNet(object):
         # automated tests, make sure that your L2 regularization includes a factor #
         # of 0.5 to simplify the expression for the gradient.                      #
         ############################################################################
-
+        loss, dout = softmax_loss(out, y)
+        dout,grads[f"dW{i}"],grads[f"db{i}"] = affine_backward(dout, cache[i-1])
+        i-=1
+        while i > 0:
+            dout,grads[f"dW{i}"],grads[f"db{i}"] = affine_relu_backward(dout,cache[i-1])
         ############################################################################
         #                             END OF YOUR CODE                             #
         ############################################################################
