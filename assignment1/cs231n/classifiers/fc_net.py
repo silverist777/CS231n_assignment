@@ -227,8 +227,8 @@ class FullyConnectedNet(object):
         # beta2, etc. Scale parameters should be initialized to ones and shift     #
         # parameters should be initialized to zeros.                               #
         ############################################################################
-        layer_dim = hidden_dims + [num_classes]
-        for i in range(1,self.num_layers):
+        layer_dim =[input_dim]+ hidden_dims + [num_classes]
+        for i in range(1,self.num_layers+1):
            self.params[f"W{i}"] = np.random.normal(0,weight_scale,(layer_dim[i-1],layer_dim[i]))
            self.params[f"b{i}"] = np.zeros(layer_dim[i])
            if normalization:
@@ -306,12 +306,14 @@ class FullyConnectedNet(object):
         ############################################################################
         i = 1
         out = X
-        cache = []
+        cache_list = []
         while i < self.num_layers:
-            out,cache[i-1] = affine_relu_forward(out,self.params[f"W{i}"],self.params[f"b{i}"])
+            out,cache = affine_relu_forward(out,self.params[f"W{i}"],self.params[f"b{i}"])
+            
+            cache_list.append(cache)
             i += 1
-        out, cache[i] = affine_forward(out,self.params[f"W{i}"],self.params[f"b{i}"])
-        
+        scores, cache = affine_forward(out,self.params[f"W{i}"],self.params[f"b{i}"])
+        cache_list.append(cache)
         
         ############################################################################
         #                             END OF YOUR CODE                             #
@@ -335,11 +337,18 @@ class FullyConnectedNet(object):
         # automated tests, make sure that your L2 regularization includes a factor #
         # of 0.5 to simplify the expression for the gradient.                      #
         ############################################################################
-        loss, dout = softmax_loss(out, y)
-        dout,grads[f"dW{i}"],grads[f"db{i}"] = affine_backward(dout, cache[i-1])
+        loss, dout = softmax_loss(scores, y)
+        
+        loss += 0.5 * self.reg * np.sum(self.params[f"W{i}"]**2)
+        
+        dout,grads[f"W{i}"],grads[f"b{i}"] = affine_backward(dout, cache_list[i-1])
+        grads[f"W{i}"] += self.reg * self.params[f"W{i}"]
         i-=1
         while i > 0:
-            dout,grads[f"dW{i}"],grads[f"db{i}"] = affine_relu_backward(dout,cache[i-1])
+            dout,grads[f"W{i}"],grads[f"b{i}"] = affine_relu_backward(dout,cache_list[i-1])
+            loss += 0.5 * self.reg * np.sum(self.params[f"W{i}"]**2)
+            grads[f"W{i}"] += self.reg * self.params[f"W{i}"]
+            i-=1
         ############################################################################
         #                             END OF YOUR CODE                             #
         ############################################################################
