@@ -217,8 +217,8 @@ def batchnorm_forward(x, gamma, beta, bn_param):
         running_mean = running_mean * momentum + (1 - momentum) * sample_mean
         running_var = running_var * momentum + (1 - momentum) * sample_var
 
-        x_center = x - running_mean
-        s = np.sqrt(running_var + eps)
+        x_center = x - sample_mean
+        s = np.sqrt(sample_var + eps)
         x_norm = x_center / s
         out = gamma * x_norm + beta
         cache = (x_norm,s,x_center,gamma)
@@ -315,6 +315,12 @@ def batchnorm_backward_alt(dout, cache):
     # should be able to compute gradients with respect to the inputs in a     #
     # single statement; our implementation fits on a single 80-character line.#
     ###########################################################################
+    x_norm,s,x_center,gamma = cache
+    dbeta = np.sum(dout, axis=0)
+    dgamma = np.sum(dout * x_norm,axis=0)
+    dx_norm = dout * gamma
+
+    dx = (1/s)*(dx_norm - np.mean(dx_norm, axis=0) - x_norm * np.mean(x_norm * dx_norm,axis=0))
 
     ###########################################################################
     #                             END OF YOUR CODE                            #
@@ -356,7 +362,16 @@ def layernorm_forward(x, gamma, beta, ln_param):
     # transformations you could perform, that would enable you to copy over   #
     # the batch norm code and leave it almost unchanged?                      #
     ###########################################################################
+    
+    sample_mean = np.mean(x, axis = 1,keepdims=True)
+    sample_var = np.var(x, axis= 1,keepdims=True)
 
+    x_center = x - sample_mean
+    s = np.sqrt(sample_var + eps)
+    x_norm = x_center / s
+    out =  x_norm * gamma + beta
+    cache = (x_norm,s,x_center,gamma)
+    
     ###########################################################################
     #                             END OF YOUR CODE                            #
     ###########################################################################
@@ -386,6 +401,13 @@ def layernorm_backward(dout, cache):
     # implementation of batch normalization. The hints to the forward pass    #
     # still apply!                                                            #
     ###########################################################################
+    x_norm,s,x_center,gamma = cache
+
+    dbeta = np.sum(dout, axis=0)
+    dgamma = np.sum(dout * x_norm,axis=0)
+    dx_norm = dout * gamma
+
+    dx = (1/s)*(dx_norm - np.mean(dx_norm, axis=1,keepdims=True) - x_norm * np.mean(x_norm * dx_norm,axis=1,keepdims=True))
 
     ###########################################################################
     #                             END OF YOUR CODE                            #

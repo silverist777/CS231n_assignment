@@ -59,7 +59,7 @@ class FullyConnectedNet(object):
         self.num_layers = 1 + len(hidden_dims)
         self.dtype = dtype
         self.params = {}
-
+    
         ############################################################################
         # TODO: Initialize the parameters of the network, storing all values in    #
         # the self.params dictionary. Store weights and biases for the first layer #
@@ -76,9 +76,10 @@ class FullyConnectedNet(object):
         for i in range(1,self.num_layers+1):
            self.params[f"W{i}"] = np.random.normal(0,weight_scale,(layer_dim[i-1],layer_dim[i]))
            self.params[f"b{i}"] = np.zeros(layer_dim[i])
-           if normalization:
-              self.params[f"gamma{i}"] = np.ones(layer_dim[i])
-              self.params[f"beta{i}"] = np.zeros(layer_dim[i])
+        if normalization:
+            for i in range(1,self.num_layers):
+                self.params[f"gamma{i}"] = np.ones(layer_dim[i])
+                self.params[f"beta{i}"] = np.zeros(layer_dim[i])
            
         ############################################################################
         #                             END OF YOUR CODE                             #
@@ -151,14 +152,24 @@ class FullyConnectedNet(object):
         ############################################################################
         i = 1
         out = X
-        cache_list = []
+        cache_list = [[] for _ in range(self.num_layers)]
         while i < self.num_layers:
-            out,cache = affine_relu_forward(out,self.params[f"W{i}"],self.params[f"b{i}"])
-            
-            cache_list.append(cache)
+            out,cache = affine_forward(out,self.params[f"W{i}"],self.params[f"b{i}"])
+            cache_list[i-1].append(cache)
+            if self.normalization == "batchnorm":
+                out,cache = batchnorm_forward(out,self.params[f"gamma{i}"],self.params[f"beta{i}"],self.bn_params[i-1])
+                cache_list[i-1].append(cache)
+            if self.normalization == "batchnorm":
+                out,cache = layernorm_forward(out,self.params[f"gamma{i}"],self.params[f"beta{i}"],{})
+                cache_list[i-1].append(cache)
+            out,cache = relu_forward(out)
+            cache_list[i-1].append(cache)
+            if self.use_dropout:
+                out,cache = dropout_forward(out, self.dropout_param)
+                cache_list[i-1].append(cache)
             i += 1
         scores, cache = affine_forward(out,self.params[f"W{i}"],self.params[f"b{i}"])
-        cache_list.append(cache)
+        cache_list[i-1].append(cache)
         
         ############################################################################
         #                             END OF YOUR CODE                             #
@@ -186,14 +197,31 @@ class FullyConnectedNet(object):
         
         loss += 0.5 * self.reg * np.sum(self.params[f"W{i}"]**2)
         
-        dout,grads[f"W{i}"],grads[f"b{i}"] = affine_backward(dout, cache_list[i-1])
+        dout,grads[f"W{i}"],grads[f"b{i}"] = affine_backward(dout, cache_list[i-1][0])
         grads[f"W{i}"] += self.reg * self.params[f"W{i}"]
         i-=1
         while i > 0:
-            dout,grads[f"W{i}"],grads[f"b{i}"] = affine_relu_backward(dout,cache_list[i-1])
+            cache_count = len(cache_list[i-1])-1
+            if self.use_dropout:
+                dout = dropout_backward(dout,cache_list[i-1][cache_count])
+                cache_count-=1  
+
+            dout = relu_backward(dout, cache_list[i-1][cache_count])
+            cache_count-=1
+
+            if self.normalization == "batchnorm":
+                dout,grads[f"gamma{i}"],grads[f"beta{i}"] = batchnorm_backward(dout,cache_list[i-1][cache_count])
+                cache_count-=1
+            if self.normalization == "layernorm":
+                dout,grads[f"gamma{i}"],grads[f"beta{i}"] = layernorm_backward(dout,cache_list[i-1][cache_count])
+                cache_count-=1
+            dout,grads[f"W{i}"],grads[f"b{i}"] = affine_backward(dout,cache_list[i-1][cache_count])
+            cache_count-=1
+
             loss += 0.5 * self.reg * np.sum(self.params[f"W{i}"]**2)
             grads[f"W{i}"] += self.reg * self.params[f"W{i}"]
             i-=1
+
         ############################################################################
         #                             END OF YOUR CODE                             #
         ############################################################################
