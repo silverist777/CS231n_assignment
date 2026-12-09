@@ -212,7 +212,16 @@ def batchnorm_forward(x, gamma, beta, bn_param):
         # Referencing the original paper (https://arxiv.org/abs/1502.03167)   #
         # might prove to be helpful.                                          #
         #######################################################################
-        pass
+        sample_mean = np.mean(x, axis = 0)
+        sample_var = np.var(x, axis=0)
+        running_mean = running_mean * momentum + (1 - momentum) * sample_mean
+        running_var = running_var * momentum + (1 - momentum) * sample_var
+
+        x_center = x - running_mean
+        s = np.sqrt(running_var + eps)
+        x_norm = x_center / s
+        out = gamma * x_norm + beta
+        cache = (x_norm,s,x_center,gamma)
         #######################################################################
         #                           END OF YOUR CODE                          #
         #######################################################################
@@ -223,7 +232,10 @@ def batchnorm_forward(x, gamma, beta, bn_param):
         # then scale and shift the normalized data using gamma and beta.      #
         # Store the result in the out variable.                               #
         #######################################################################
-        pass
+        x_center = x - running_mean
+        s = np.sqrt(running_var + eps)
+        x_norm = x_center / s
+        out = gamma * x_norm + beta
         #######################################################################
         #                          END OF YOUR CODE                           #
         #######################################################################
@@ -260,7 +272,20 @@ def batchnorm_backward(dout, cache):
     # Referencing the original paper (https://arxiv.org/abs/1502.03167)       #
     # might prove to be helpful.                                              #
     ###########################################################################
-
+    x_norm,s,x_center,gamma = cache
+    dbeta = np.sum(dout, axis=0)
+    dgamma = np.sum(dout * x_norm,axis=0)
+    n = x_norm.shape[0]
+    dx_norm = dout * gamma
+    dc_direct = dx_norm * (1/s)
+    ds = - np.sum(dx_norm * x_center/s**2,axis= 0)
+    dv = ds/(2*s)
+    dc_indirect = dv *(2/n) * x_center
+    dc = dc_direct + dc_indirect
+    dx_direct = dc
+    dmean = -np.sum(dc,axis=0) 
+    dx_indirect = 1/n * dmean
+    dx = dx_direct + dx_indirect
     ###########################################################################
     #                             END OF YOUR CODE                            #
     ###########################################################################
