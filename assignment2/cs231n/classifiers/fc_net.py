@@ -159,7 +159,7 @@ class FullyConnectedNet(object):
             if self.normalization == "batchnorm":
                 out,cache = batchnorm_forward(out,self.params[f"gamma{i}"],self.params[f"beta{i}"],self.bn_params[i-1])
                 cache_list[i-1].append(cache)
-            if self.normalization == "batchnorm":
+            if self.normalization == "layernorm":
                 out,cache = layernorm_forward(out,self.params[f"gamma{i}"],self.params[f"beta{i}"],{})
                 cache_list[i-1].append(cache)
             out,cache = relu_forward(out)
