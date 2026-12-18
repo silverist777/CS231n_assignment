@@ -61,7 +61,16 @@ class ThreeLayerConvNet(object):
         # **the width and height of the input are preserved**. Take a look at      #
         # the start of the loss() function to see how that happens.                #
         ############################################################################
+        
+        self.params["W1"] = np.random.normal(loc = 0, scale= weight_scale,size = (num_filters,input_dim[0],filter_size,filter_size))
+        self.params["b1"] = np.zeros((num_filters))
+        flat = num_filters * (input_dim[1] // 2) * (input_dim[2] // 2)
+        self.params["W2"] = np.random.normal(loc = 0, scale=weight_scale, size=(flat,hidden_dim))
+        self.params["b2"] = np.zeros((hidden_dim))
+        self.params["W3"] = np.random.normal(loc = 0, scale = weight_scale, size = (hidden_dim,num_classes))
+        self.params["b3"] = np.zeros(num_classes)
 
+        
         ############################################################################
         #                             END OF YOUR CODE                             #
         ############################################################################
@@ -92,10 +101,15 @@ class ThreeLayerConvNet(object):
         # TODO: Implement the forward pass for the three-layer convolutional net,  #
         # computing the class scores for X and storing them in the scores          #
         # variable.                                                                #
-        #                                                                          #
+        # conv - relu - 2x2 max pool - affine - relu - affine - softmax                                                                         #
         # Remember you can use the functions defined in cs231n/fast_layers.py and  #
         # cs231n/layer_utils.py in your implementation (already imported).         #
         ############################################################################
+        out1,cache1 = conv_relu_forward(X,self.params["W1"],self.params["b1"],conv_param)
+        out2,cache2 = max_pool_forward_fast(out1,pool_param)
+        out3,cache3 = affine_relu_forward(out2,self.params["W2"],self.params["b2"])
+        scores,cache4 = affine_forward(out3, self.params["W3"],self.params["b3"])
+        
 
         ############################################################################
         #                             END OF YOUR CODE                             #
@@ -115,6 +129,15 @@ class ThreeLayerConvNet(object):
         # automated tests, make sure that your L2 regularization includes a factor #
         # of 0.5 to simplify the expression for the gradient.                      #
         ############################################################################
+        loss,dscore = softmax_loss(scores,y)
+        loss += 0.5 * self.reg * (np.sum(self.params["W1"]**2)+ np.sum(self.params["W2"]**2) + np.sum(self.params["W3"]**2))
+        dout3,grads["W3"],grads["b3"] = affine_backward(dscore,cache4)
+        dout2,grads["W2"],grads["b2"] = affine_relu_backward(dout3,cache3)
+        dout1 = max_pool_backward_fast(dout2,cache2)
+        dx,grads["W1"],grads["b1"] = conv_relu_backward(dout1,cache1)
+        grads["W3"] += W3 * self.reg
+        grads["W2"] += W2 * self.reg
+        grads["W1"] += W1 * self.reg
 
         ############################################################################
         #                             END OF YOUR CODE                             #
