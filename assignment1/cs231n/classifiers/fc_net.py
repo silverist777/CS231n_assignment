@@ -131,7 +131,7 @@ class TwoLayerNet(object):
 
         dX,dW1,db1 = affine_relu_backward(dout,cache1)
 
-        grads["W1"] = dW1 + self.reg * self.params["W1"]
+        grads["W1"] = dW1 + self.reg * self.params["W1-"]
         grads["b1"] = db1
         
         ############################################################################

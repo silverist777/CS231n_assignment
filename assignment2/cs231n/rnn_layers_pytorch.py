@@ -43,7 +43,10 @@ def rnn_step_forward(x, prev_h, Wx, Wh, b):
     ##############################################################################
     # TODO: Implement a single forward step for the vanilla RNN.                 #
     ##############################################################################
-
+    current_input = torch.matmul(x,Wx)
+    hist = torch.matmul(prev_h,Wh)
+    next_h = torch.tanh(current_input + hist + b)
+    
     ##############################################################################
     #                               END OF YOUR CODE                             #
     ##############################################################################
